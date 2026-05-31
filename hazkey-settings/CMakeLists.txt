@@ -30,6 +30,8 @@ set(PROTO_FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/../protocol/commands.proto
     ${CMAKE_CURRENT_SOURCE_DIR}/../protocol/config.proto
 )
+set(PROTO_OUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated-proto")
+file(MAKE_DIRECTORY "${PROTO_OUT_DIR}")
 
 set(PROJECT_SOURCES
     main.cpp
@@ -78,11 +80,12 @@ if(Protobuf_VERSION VERSION_GREATER_EQUAL "3.15")
     # 3.15 ~：stable proto3 optional support
     message(STATUS "Using standard protobuf_generate (protobuf ${Protobuf_VERSION})")
     protobuf_generate(
+        APPEND_PATH
         TARGET hazkey-settings
         LANGUAGE cpp
         PROTOS ${PROTO_FILES}
         IMPORT_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/../protocol
-        PROTOC_OUT_DIR ${CMAKE_CURRENT_BINARY_DIR}
+        PROTOC_OUT_DIR ${PROTO_OUT_DIR}
     )
 elseif(Protobuf_VERSION VERSION_GREATER_EQUAL "3.12")
     # 3.12 ~ 3.14: build with flag. cannot use PROTOC_OPTIONS.
@@ -95,8 +98,8 @@ elseif(Protobuf_VERSION VERSION_GREATER_EQUAL "3.12")
     foreach(PROTO_FILE ${PROTO_FILES})
         get_filename_component(PROTO_NAME ${PROTO_FILE} NAME_WE)
         get_filename_component(PROTO_PATH ${PROTO_FILE} ABSOLUTE)
-        set(PROTO_SRC "${CMAKE_CURRENT_BINARY_DIR}/${PROTO_NAME}.pb.cc")
-        set(PROTO_HDR "${CMAKE_CURRENT_BINARY_DIR}/${PROTO_NAME}.pb.h")
+        set(PROTO_SRC "${PROTO_OUT_DIR}/${PROTO_NAME}.pb.cc")
+        set(PROTO_HDR "${PROTO_OUT_DIR}/${PROTO_NAME}.pb.h")
 
         list(APPEND PROTO_SRCS ${PROTO_SRC})
         list(APPEND PROTO_HDRS ${PROTO_HDR})
@@ -104,7 +107,7 @@ elseif(Protobuf_VERSION VERSION_GREATER_EQUAL "3.12")
         add_custom_command(
             OUTPUT ${PROTO_SRC} ${PROTO_HDR}
             COMMAND ${Protobuf_PROTOC_EXECUTABLE}
-            ARGS --cpp_out=${CMAKE_CURRENT_BINARY_DIR}
+            ARGS --cpp_out=${PROTO_OUT_DIR}
                  --experimental_allow_proto3_optional
                  --proto_path=${CMAKE_CURRENT_SOURCE_DIR}/../protocol
                  ${CMAKE_CURRENT_SOURCE_DIR}/../protocol/${PROTO_NAME}.proto
@@ -122,6 +125,7 @@ endif()
 
 target_include_directories(hazkey-settings PRIVATE
     ${CMAKE_CURRENT_BINARY_DIR}
+    ${PROTO_OUT_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${Protobuf_INCLUDE_DIRS}
 )
