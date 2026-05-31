@@ -107,7 +107,7 @@ void HazkeyServerConnector::connectServer() {
     constexpr int ATTEMPT_TRY_START_FORCE = 3;
 
     constexpr int MAX_RETRIES = 8;
-    constexpr int RETRY_INTERVAL_MS = 150;
+    constexpr int RETRY_INTERVAL_MS = 250;
 
     int attempt;
     for (attempt = 0; attempt < MAX_RETRIES; ++attempt) {
@@ -171,10 +171,14 @@ void HazkeyServerConnector::connectServer() {
 }
 
 std::optional<hazkey::ResponseEnvelope> HazkeyServerConnector::transact(
-    const hazkey::RequestEnvelope& send_data) {
+    const hazkey::RequestEnvelope& send_data, bool tryConnect) {
     std::lock_guard<std::mutex> lock(transact_mutex);
 
     if (sock_ == -1) {
+        if (!tryConnect) {
+            FCITX_INFO() << "Socket not connected. Aborting transact.";
+            return std::nullopt;
+        }
         FCITX_INFO() << "Socket not connected, attempting to connect...";
         connectServer();
         if (sock_ == -1) {
@@ -194,22 +198,27 @@ std::optional<hazkey::ResponseEnvelope> HazkeyServerConnector::transact(
     // write length
     uint32_t writeLen = htonl(msg.size());
     if (!writeAll(sock_, &writeLen, 4)) {
-        FCITX_INFO()
-            << "Failed to communicate with server while writing data length. "
-               "reconnecting to hazkey-server...";
         close(sock_);
         sock_ = -1;
-        connectServer();
+        if (tryConnect) {
+            FCITX_INFO()
+                << "Failed to communicate with server while writing data length. "
+                   "reconnecting to hazkey-server...";
+            
+            connectServer();
+        }
         return std::nullopt;
     }
 
     // write data
     if (!writeAll(sock_, msg.c_str(), msg.size())) {
-        FCITX_INFO() << "Failed to communicate with server while writing data. "
-                        "reconnecting to hazkey-server...";
         close(sock_);
         sock_ = -1;
-        connectServer();
+        if (tryConnect) {
+            FCITX_INFO() << "Failed to communicate with server while writing data. "
+                            "reconnecting to hazkey-server...";
+            connectServer();
+        }
         return std::nullopt;
     }
 
@@ -419,6 +428,30 @@ void HazkeyServerConnector::moveCursor(int offset) {
     return;
 }
 
+std::optional<HazkeyServerConnector::ClauseBoundaryResult>
+HazkeyServerConnector::adjustClauseBoundary(int offset) {
+    hazkey::RequestEnvelope request;
+    auto props = request.mutable_adjust_clause_boundary();
+    props->set_offset(offset);
+    auto response = transact(request);
+    if (response == std::nullopt) {
+        FCITX_ERROR() << "Error while transacting adjustClauseBoundary().";
+        return std::nullopt;
+    }
+    auto responseVal = response.value();
+    if (responseVal.status() != hazkey::SUCCESS) {
+        FCITX_ERROR() << "adjustClauseBoundary: "
+                      << "Server returned an error: "
+                      << responseVal.error_message();
+        return std::nullopt;
+    }
+
+    ClauseBoundaryResult result;
+    result.candidates = responseVal.clause_boundary_result().candidates();
+    result.hiragana = responseVal.clause_boundary_result().hiragana();
+    return result;
+}
+
 void HazkeyServerConnector::setContext(std::string context, int anchor) {
     hazkey::RequestEnvelope request;
     auto props = request.mutable_set_context();
@@ -475,10 +508,10 @@ void HazkeyServerConnector::completePrefix(int index) {
     return;
 }
 
-void HazkeyServerConnector::saveLearningData() {
+void HazkeyServerConnector::saveLearningData(bool tryConnect) {
     hazkey::RequestEnvelope request;
     request.mutable_save_learning_data();
-    auto response = transact(request);
+    auto response = transact(request, tryConnect);
     if (response == std::nullopt) {
         FCITX_ERROR() << "Error while transacting saveLearningData().";
         return;

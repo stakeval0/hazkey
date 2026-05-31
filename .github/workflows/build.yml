@@ -41,9 +41,8 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v6
-
-      - name: Update submodules
-        run: git submodule update --init --recursive
+        with:
+          submodules: "recursive"
 
       - name: Cache Swift Environment
         id: cache-swift
@@ -71,9 +70,9 @@ jobs:
       - name: Install Dependencies
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y wget gnupg2
-          sudo apt-get install -y build-essential gettext fakeroot libfcitx5core-dev libfcitx5config-dev libfcitx5utils-dev
-          sudo apt-get install -y ninja-build qt6-base-dev qt6-tools-dev qt6-tools-dev-tools libqt6widgets6 libqt6gui6 qt6-l10n-tools libglx-dev libgl1-mesa-dev libxkbcommon-dev
+          sudo apt-get install -y --no-install-recommends wget gnupg2 \
+            build-essential gettext fakeroot libfcitx5core-dev libfcitx5config-dev libfcitx5utils-dev \
+            ninja-build qt6-base-dev qt6-tools-dev qt6-tools-dev-tools libqt6widgets6 libqt6gui6 qt6-l10n-tools libglx-dev libgl1-mesa-dev libxkbcommon-dev
 
       - name: Install Dependencies (protobuf)
         if: ${{ !matrix.static_protobuf }}
@@ -105,7 +104,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ${{ github.workspace }}/local_deps
-          key: ${{ matrix.runner }}-{{ matrix.arch }}-protobuf-21-12-v1
+          key: ${{ matrix.runner }}-${{ matrix.arch }}-protobuf-21-12-v1
 
       - name: Build and Install Protobuf
         if: matrix.static_protobuf && steps.cache-deps.outputs.cache-hit != 'true'
@@ -159,15 +158,15 @@ jobs:
         run: |
           mkdir -p ${{ github.workspace }}/hazkey-server/build
           cd ${{ github.workspace }}/hazkey-server/build
-          if [ "${{ matrix.arch }}" = "aarch64" ]; then
-            cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DGGML_CPU_ALL_VARIANTS=OFF -DGGML_CPU_ARM_ARCH=armv8-a -G Ninja ..
-          else
-            cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -G Ninja ..
-          fi
+          cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DHAZKEY_SERVER_SWIFT_LTO_MODE=full -G Ninja ..
           ninja -j$(nproc)
           env DESTDIR=${{ github.workspace }}/workdir ninja install
 
-      - name: Create tar.gz fcitx5-hazkey package
+      - name: Strip binaries
+        run: |
+          find ${{ github.workspace }}/workdir/usr/ -type f -print0 | xargs -0 file -i | grep -E "application/(x-pie-executable|x-sharedlib)" | cut -d: -f1 | xargs -I{} strip "{}"
+
+      - name: Create tar.gz archive
         run: |
           cd ${{ github.workspace }}/workdir
           tar -czvf ${{ github.workspace }}/packages/fcitx5-hazkey-${{ github.ref_name }}-${{ matrix.arch }}.tar.gz ./usr

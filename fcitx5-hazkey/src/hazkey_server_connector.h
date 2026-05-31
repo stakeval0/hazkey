@@ -29,7 +29,7 @@ class HazkeyServerConnector {
     void startHazkeyServer(bool force_restart);
 
     std::optional<hazkey::ResponseEnvelope> transact(
-        const hazkey::RequestEnvelope& send_data);
+        const hazkey::RequestEnvelope& send_data, bool tryConnect = true);
 
     std::string getComposingText(
         hazkey::commands::GetComposingString::CharType type,
@@ -49,6 +49,13 @@ class HazkeyServerConnector {
 
     void moveCursor(int offset);
 
+    struct ClauseBoundaryResult {
+        hazkey::commands::CandidatesResult candidates;
+        std::string hiragana;
+    };
+
+    std::optional<ClauseBoundaryResult> adjustClauseBoundary(int offset);
+
     void setContext(std::string context, int anchor);
 
     void setServerConfig(int zenzaiEnabled, int zenzaiInferLimit,
@@ -61,7 +68,7 @@ class HazkeyServerConnector {
 
     void completePrefix(int index);
 
-    void saveLearningData();
+    void saveLearningData(bool tryConnect = true);
 
     struct CandidateData {
         std::string candidateText;

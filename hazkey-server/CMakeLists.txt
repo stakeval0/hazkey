@@ -18,6 +18,8 @@ set(CMAKE_SKIP_INSTALL_ALL_DEPENDENCY TRUE)
 find_program(SWIFT_EXECUTABLE swift REQUIRED)
 
 option(HAZKEY_SERVER_STATIC_SWIFT_STDLIB "Statically link swift standard libraries" ON)
+set(HAZKEY_SERVER_SWIFT_SDK "" CACHE STRING "Swift SDK identifier/path used for cross compile")
+set(HAZKEY_SERVER_SWIFT_LTO_MODE "" CACHE STRING "Swift LTO Mode")
 
 option(HAZKEY_SERVER_ENABLE_ZENZAI "Enable Zenzai AI features" ON)
 option(HAZKEY_SERVER_BUILD_LLAMA_LIBS "Build llama.cpp libraries" ${HAZKEY_SERVER_ENABLE_ZENZAI})
@@ -51,17 +53,18 @@ configure_file(
 # To bypass issue swiftlang/swift#78003
 if(HAZKEY_SERVER_STATIC_SWIFT_STDLIB AND NOT SWIFT_DYNAMIC_LIB_PATH)
     if(SWIFT_EXECUTABLE)
-        get_filename_component(SWIFT_REAL_PATH "${SWIFT_EXECUTABLE}" REALPATH)
 
-        if("${SWIFT_REAL_PATH}" MATCHES "/bin/swift[^/]*$")
-            get_filename_component(SWIFT_BIN_DIR "${SWIFT_REAL_PATH}" DIRECTORY)
-            get_filename_component(SWIFT_BASE_DIR "${SWIFT_BIN_DIR}" DIRECTORY)
-
-            set(SWIFT_DYNAMIC_LIB_PATH "${SWIFT_BASE_DIR}/lib/swift/linux")
-            message(STATUS "Detected Swift dynamic library path: ${SWIFT_DYNAMIC_LIB_PATH}")
-        else()
-            message(WARNING "Unexpected swift path structure: ${SWIFT_REAL_PATH}")
+        execute_process(
+            COMMAND ${SWIFT_EXECUTABLE} -print-target-info
+            OUTPUT_VARIABLE SWIFT_TARGET_INFO_JSON
+            RESULT_VARIABLE SWIFT_INFO_RESULT
+        )
+        if(NOT SWIFT_INFO_RESULT EQUAL 0)
+            message(WARNING "Failed to get Swift target info. Build may fail due to issue swiftlang/swift#78003.")
         endif()
+
+        string(JSON SWIFT_DYNAMIC_LIB_PATH GET ${SWIFT_TARGET_INFO_JSON} "paths" "runtimeLibraryPaths" 0)
+        message(STATUS "Detected Swift dynamic library path: ${SWIFT_DYNAMIC_LIB_PATH}")
     else()
         message(WARNING "Swift executable not found in PATH.")
     endif()
@@ -76,6 +79,8 @@ add_custom_target(build_hazkey_server ALL
         "-DSWIFT_DYNAMIC_LIB_PATH=${SWIFT_DYNAMIC_LIB_PATH}"
         "-DSWIFT_LINK_PATH=${SWIFT_LINK_PATH}"
         "-DSWIFT_WORK_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
+        "-DHAZKEY_SERVER_SWIFT_SDK=${HAZKEY_SERVER_SWIFT_SDK}"
+        "-DHAZKEY_SERVER_SWIFT_LTO_MODE=${HAZKEY_SERVER_SWIFT_LTO_MODE}"
         "-DHAZKEY_SERVER_ZENZAI_TRAIT=${HAZKEY_SERVER_ZENZAI_TRAIT}"
         "-DLIBLLAMA_DIR=${HAZKEY_SERVER_LIBLLAMA_BINDIR}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/build_swift.cmake"
@@ -91,6 +96,13 @@ if(HAZKEY_SERVER_BUILD_LLAMA_LIBS)
         set(GGML_LTO ON CACHE BOOL "")
     endif()
 
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm|aarch64)")
+        set(GGML_CPU_ALL_VARIANTS ON CACHE BOOL "")
+        set(GGML_CPU_ARM_ARCH "armv8-a" CACHE STRING "")
+    else()
+        set(GGML_CPU_ALL_VARIANTS ON CACHE BOOL "")
+    endif()
+
     set(CMAKE_INSTALL_RPATH "$ORIGIN")
     set(CMAKE_BUILD_WITH_INSTALL_RPATH ON)
     set(CMAKE_SKIP_BUILD_RPATH OFF)
@@ -100,7 +112,6 @@ if(HAZKEY_SERVER_BUILD_LLAMA_LIBS)
     set(LLAMA_STANDALONE OFF CACHE BOOL "")
     set(GGML_NATIVE OFF CACHE BOOL "")
     set(GGML_BACKEND_DL ON CACHE BOOL "")
-    set(GGML_CPU_ALL_VARIANTS ON CACHE BOOL "")
     set(GGML_CPU ON CACHE BOOL "")
     set(GGML_VULKAN ON CACHE BOOL "")
     set(GGML_CUDA OFF CACHE BOOL "")
@@ -147,19 +158,24 @@ if(HAZKEY_SERVER_INSTALL_LLAMA_LIBS)
 endif()
 
 # install icons
+if(HAZKEY_FLATPAK)
+    set(HAZKEY_ICON_NAME "org.hazkey.Fcitx5.Addon.Hazkey")
+else()
+    set(HAZKEY_ICON_NAME "hazkey")
+endif()
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/icons/hazkey.svg
         DESTINATION ${CMAKE_INSTALL_FULL_DATADIR}/icons/hicolor/scalable/apps)
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/icons/hazkey_256x256.png
-        RENAME hazkey.png
+        RENAME ${HAZKEY_ICON_NAME}.png
         DESTINATION ${CMAKE_INSTALL_FULL_DATADIR}/icons/hicolor/256x256/apps)
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/icons/hazkey_48x48.png
-        RENAME hazkey.png
+        RENAME ${HAZKEY_ICON_NAME}.png
         DESTINATION ${CMAKE_INSTALL_FULL_DATADIR}/icons/hicolor/48x48/apps)
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/icons/hazkey_32x32.png
-        RENAME hazkey.png
+        RENAME ${HAZKEY_ICON_NAME}.png
         DESTINATION ${CMAKE_INSTALL_FULL_DATADIR}/icons/hicolor/32x32/apps)
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/icons/hazkey_24x24.png
-        RENAME hazkey.png
+        RENAME ${HAZKEY_ICON_NAME}.png
         DESTINATION ${CMAKE_INSTALL_FULL_DATADIR}/icons/hicolor/24x24/apps)
 
 # install dictionary
