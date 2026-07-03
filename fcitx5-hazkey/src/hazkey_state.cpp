@@ -228,14 +228,26 @@ void HazkeyState::candidateKeyEvent(
     switch (keysym) {
         case FcitxKey_Right:
             if (key.states() == KeyState::Shift) {
-                moveSegmentBoundary(true);
+                moveSegmentBoundary(
+                    true,
+                    hazkey::commands::AdjustClauseBoundary_Unit_CHARACTER);
+            } else if (key.states() == KeyState::Ctrl_Shift) {
+                moveSegmentBoundary(
+                    true,
+                    hazkey::commands::AdjustClauseBoundary_Unit_WORD_BOUNDARY);
             } else {
                 candidateList->nextPage();
             }
             break;
         case FcitxKey_Left:
             if (key.states() == KeyState::Shift) {
-                moveSegmentBoundary(false);
+                moveSegmentBoundary(
+                    false,
+                    hazkey::commands::AdjustClauseBoundary_Unit_CHARACTER);
+            } else if (key.states() == KeyState::Ctrl_Shift) {
+                moveSegmentBoundary(
+                    false,
+                    hazkey::commands::AdjustClauseBoundary_Unit_WORD_BOUNDARY);
             } else {
                 candidateList->prevPage();
             }
@@ -563,9 +575,11 @@ void HazkeyState::backCandidateCursor(
     updateCandidateCursor(candidateList);
 }
 
-void HazkeyState::moveSegmentBoundary(bool expand) {
+void HazkeyState::moveSegmentBoundary(
+    bool expand, hazkey::commands::AdjustClauseBoundary_Unit unit) {
     isClauseBoundaryAdjusting_ = true;
-    auto result = engine_->server().adjustClauseBoundary(expand ? 1 : -1);
+    auto result =
+        engine_->server().adjustClauseBoundary(expand ? 1 : -1, unit);
     if (result == std::nullopt) {
         return;
     }

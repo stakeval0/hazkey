@@ -38,7 +38,13 @@ message MoveCursor {
 }
 
 message AdjustClauseBoundary {
+    enum Unit {
+        CHARACTER = 0;
+        WORD_BOUNDARY = 1;
+    }
+
     int32 offset = 1;
+    Unit unit = 2;
 }
 
 message PrefixComplete {
