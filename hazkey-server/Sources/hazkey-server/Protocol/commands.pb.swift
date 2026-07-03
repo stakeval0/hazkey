@@ -161,7 +161,43 @@ struct Hazkey_Commands_AdjustClauseBoundary: Sendable {
 
   var offset: Int32 = 0
 
+  var unit: Hazkey_Commands_AdjustClauseBoundary.Unit = .character
+
   var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  enum Unit: SwiftProtobuf.Enum, Swift.CaseIterable {
+    typealias RawValue = Int
+    case character // = 0
+    case wordBoundary // = 1
+    case UNRECOGNIZED(Int)
+
+    init() {
+      self = .character
+    }
+
+    init?(rawValue: Int) {
+      switch rawValue {
+      case 0: self = .character
+      case 1: self = .wordBoundary
+      default: self = .UNRECOGNIZED(rawValue)
+      }
+    }
+
+    var rawValue: Int {
+      switch self {
+      case .character: return 0
+      case .wordBoundary: return 1
+      case .UNRECOGNIZED(let i): return i
+      }
+    }
+
+    // The compiler won't synthesize support with the UNRECOGNIZED case.
+    static let allCases: [Hazkey_Commands_AdjustClauseBoundary.Unit] = [
+      .character,
+      .wordBoundary,
+    ]
+
+  }
 
   init() {}
 }
@@ -611,6 +647,7 @@ extension Hazkey_Commands_AdjustClauseBoundary: SwiftProtobuf.Message, SwiftProt
   static let protoMessageName: String = _protobuf_package + ".AdjustClauseBoundary"
   static let _protobuf_nameMap: SwiftProtobuf._NameMap = [
     1: .same(proto: "offset"),
+    2: .same(proto: "unit"),
   ]
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
@@ -620,6 +657,7 @@ extension Hazkey_Commands_AdjustClauseBoundary: SwiftProtobuf.Message, SwiftProt
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularInt32Field(value: &self.offset) }()
+      case 2: try { try decoder.decodeSingularEnumField(value: &self.unit) }()
       default: break
       }
     }
@@ -629,14 +667,25 @@ extension Hazkey_Commands_AdjustClauseBoundary: SwiftProtobuf.Message, SwiftProt
     if self.offset != 0 {
       try visitor.visitSingularInt32Field(value: self.offset, fieldNumber: 1)
     }
+    if self.unit != .character {
+      try visitor.visitSingularEnumField(value: self.unit, fieldNumber: 2)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   static func ==(lhs: Hazkey_Commands_AdjustClauseBoundary, rhs: Hazkey_Commands_AdjustClauseBoundary) -> Bool {
     if lhs.offset != rhs.offset {return false}
+    if lhs.unit != rhs.unit {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
+}
+
+extension Hazkey_Commands_AdjustClauseBoundary.Unit: SwiftProtobuf._ProtoNameProviding {
+  static let _protobuf_nameMap: SwiftProtobuf._NameMap = [
+    0: .same(proto: "CHARACTER"),
+    1: .same(proto: "WORD_BOUNDARY"),
+  ]
 }
 
 extension Hazkey_Commands_PrefixComplete: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {

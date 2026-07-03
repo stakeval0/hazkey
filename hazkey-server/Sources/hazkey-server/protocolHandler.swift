@@ -42,7 +42,7 @@ class ProtocolHandler {
         case .moveCursor(let req):
             response = state.moveCursor(offset: Int(req.offset))
         case .adjustClauseBoundary(let req):
-            response = state.adjustClauseBoundary(offset: Int(req.offset))
+            response = state.adjustClauseBoundary(offset: Int(req.offset), unit: req.unit)
         case .getHiraganaWithCursor:
             response = state.getHiraganaWithCursor()
         case .getComposingString(let req):

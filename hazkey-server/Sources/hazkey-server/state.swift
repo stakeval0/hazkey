@@ -203,12 +203,56 @@ class HazkeyServerState {
         }
     }
 
-    func adjustClauseBoundary(offset: Int) -> Hazkey_ResponseEnvelope {
+    static let clauseBoundaryCharacters = Set(
+        " /\\()\"'-:,.;<>~!@#$%^&*|+=[]{}`~?　、。「」【】『』（）！？てにをはがのともへでや"
+    )
+
+    static func wordBoundaryOffset(text: String, cursorPosition: Int, direction: Int) -> Int {
+        let characters = Array(text)
+        guard !characters.isEmpty else {
+            return 0
+        }
+
+        let cursor = min(max(cursorPosition, 1), characters.count)
+        if direction > 0 {
+            if cursor < characters.count {
+                for index in cursor..<characters.count
+                where clauseBoundaryCharacters.contains(characters[index]) {
+                    return index + 1 - cursor
+                }
+            }
+            return characters.count - cursor
+        }
+
+        if cursor > 1 {
+            for index in stride(from: cursor - 2, through: 0, by: -1)
+            where clauseBoundaryCharacters.contains(characters[index]) {
+                return index + 1 - cursor
+            }
+        }
+        return 1 - cursor
+    }
+
+    func adjustClauseBoundary(
+        offset: Int,
+        unit: Hazkey_Commands_AdjustClauseBoundary.Unit = .character
+    ) -> Hazkey_ResponseEnvelope {
         if composingText.value.isEmpty {
             return Hazkey_ResponseEnvelope.with {
                 $0.status = .success
                 $0.clauseBoundaryResult = Hazkey_Commands_ClauseBoundaryResult()
             }
+        }
+
+        let requestedOffset: Int
+        switch unit {
+        case .wordBoundary:
+            requestedOffset = HazkeyServerState.wordBoundaryOffset(
+                text: composingText.value.convertTarget,
+                cursorPosition: composingText.value.convertTargetCursorPosition,
+                direction: offset)
+        case .character, .UNRECOGNIZED(_):
+            requestedOffset = offset
         }
 
         let minCursorPosition = 1
@@ -217,7 +261,7 @@ class HazkeyServerState {
         let maxForwardOffset =
             composingText.value.convertTarget.count -
             composingText.value.convertTargetCursorPosition
-        let clampedOffset = max(min(offset, maxForwardOffset), maxBackwardOffset)
+        let clampedOffset = max(min(requestedOffset, maxForwardOffset), maxBackwardOffset)
         _ = composingText.value.moveCursorFromCursorPosition(count: clampedOffset)
 
         let (candidatesResult, serverCandidates) = makeCandidatesResult(

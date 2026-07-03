@@ -93,7 +93,8 @@ class HazkeyState : public InputContextProperty {
     // preedit text
     void backCandidateCursor(
         std::shared_ptr<HazkeyCandidateList> candidateList);
-    void moveSegmentBoundary(bool expand);
+    void moveSegmentBoundary(bool expand,
+                             hazkey::commands::AdjustClauseBoundary_Unit unit);
     // update aux; label on
     // the candidate list
     // like "[1/100]"

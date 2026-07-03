@@ -54,7 +54,8 @@ class HazkeyServerConnector {
         std::string hiragana;
     };
 
-    std::optional<ClauseBoundaryResult> adjustClauseBoundary(int offset);
+    std::optional<ClauseBoundaryResult> adjustClauseBoundary(
+        int offset, hazkey::commands::AdjustClauseBoundary_Unit unit);
 
     void setContext(std::string context, int anchor);
 

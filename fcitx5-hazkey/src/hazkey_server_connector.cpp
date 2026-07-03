@@ -429,10 +429,12 @@ void HazkeyServerConnector::moveCursor(int offset) {
 }
 
 std::optional<HazkeyServerConnector::ClauseBoundaryResult>
-HazkeyServerConnector::adjustClauseBoundary(int offset) {
+HazkeyServerConnector::adjustClauseBoundary(
+    int offset, hazkey::commands::AdjustClauseBoundary_Unit unit) {
     hazkey::RequestEnvelope request;
     auto props = request.mutable_adjust_clause_boundary();
     props->set_offset(offset);
+    props->set_unit(unit);
     auto response = transact(request);
     if (response == std::nullopt) {
         FCITX_ERROR() << "Error while transacting adjustClauseBoundary().";
